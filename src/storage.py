@@ -41,3 +41,10 @@ class URLStorage:
             )
             row = cursor.fetchone()
             return row[0] if row else None
+
+    def list_urls(self) -> list[tuple[int, str]]:
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            cursor = conn.execute(
+                "SELECT id, original_url FROM urls ORDER BY id DESC"
+            )
+            return [(row[0], row[1]) for row in cursor.fetchall()]
