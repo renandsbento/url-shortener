@@ -44,6 +44,22 @@ class TestURLShortenerAPI(unittest.TestCase):
         response = self.client.get("/zzz")
         self.assertEqual(response.status_code, 404)
 
+    def test_home_retorna_html(self) -> None:
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/html", response.headers["content-type"])
+        self.assertIn("Encurtador de URLs", response.text)
+
+    def test_list_urls_retorna_historico(self) -> None:
+        self.client.post("/shorten", json={"url": "https://www.google.com"})
+        self.client.post("/shorten", json={"url": "https://www.wikipedia.org"})
+
+        response = self.client.get("/urls")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data), 2)
+        self.assertEqual(data[0]["original_url"], "https://www.wikipedia.org")
+        self.assertEqual(data[1]["original_url"], "https://www.google.com")
 
 if __name__ == "__main__":
     unittest.main()
