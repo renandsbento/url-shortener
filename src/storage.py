@@ -48,3 +48,9 @@ class URLStorage:
                 "SELECT id, original_url FROM urls ORDER BY id DESC"
             )
             return [(row[0], row[1]) for row in cursor.fetchall()]
+
+    def delete_url(self, url_id: int) -> bool:
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            cursor = conn.execute("DELETE FROM urls WHERE id = ?", (url_id,))
+            conn.commit()
+            return cursor.rowcount > 0

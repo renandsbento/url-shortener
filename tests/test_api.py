@@ -61,5 +61,20 @@ class TestURLShortenerAPI(unittest.TestCase):
         self.assertEqual(data[0]["original_url"], "https://www.wikipedia.org")
         self.assertEqual(data[1]["original_url"], "https://www.google.com")
 
+    def test_delete_url_remove_do_historico(self) -> None:
+        resp_post = self.client.post("/shorten", json={"url": "https://www.google.com"})
+        code = resp_post.json()["code"]
+
+        resp_del = self.client.delete(f"/urls/{code}")
+        self.assertEqual(resp_del.status_code, 200)
+
+        # Garante que não existe mais no redirecionamento nem na lista
+        self.assertEqual(self.client.get(f"/{code}").status_code, 404)
+        self.assertEqual(self.client.get("/urls").json(), [])
+
+    def test_delete_url_inexistente_retorna_404(self) -> None:
+        response = self.client.delete("/urls/zzz")
+        self.assertEqual(response.status_code, 404)
+
 if __name__ == "__main__":
     unittest.main()

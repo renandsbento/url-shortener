@@ -1,6 +1,5 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from src.decoder import decoder_base62
@@ -31,7 +30,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
         code = encoder_base62(url_id)
         base_url = str(request.base_url).rstrip("/")
         return ShortenResponse(code=code, short_url=f"{base_url}/{code}")
-    
+
     @app.get("/", response_class=HTMLResponse)
     def home() -> str:
         return """<!DOCTYPE html>
@@ -120,7 +119,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
         tbody tr:hover { background: #f9fafb; }
         tbody tr:last-child td { border-bottom: none; }
         .col-short { width: 220px; white-space: nowrap; }
-        .col-action { width: 90px; text-align: right; }
+        .col-action { width: 165px; text-align: right; white-space: nowrap; }
         .col-original {
             overflow: hidden;
             text-overflow: ellipsis;
@@ -154,6 +153,19 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
             color: #166534;
             border-color: #86efac;
         }
+        button.btn-delete {
+            padding: 6px 12px;
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 6px;
+            transition: all 0.15s;
+        }
+        button.btn-delete:hover { background: #fee2e2; color: #991b1b; }
         .vazio { color: #6b7280; font-size: 14px; margin: 0; }
         @media (max-width: 600px) {
             .form-row { flex-direction: column; }
@@ -192,6 +204,17 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
             });
         }
 
+        async function excluirLink(code) {
+            if (!confirm("Tem certeza que deseja excluir este link?")) return;
+            const resp = await fetch(`/urls/${code}`, { method: "DELETE" });
+            if (resp.ok) {
+                carregarHistorico();
+            } else {
+                const data = await resp.json();
+                alert(data.detail || "Erro ao excluir o link.");
+            }
+        }
+
         async function carregarHistorico() {
             const container = document.getElementById("historico");
             const resp = await fetch("/urls");
@@ -212,6 +235,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
                     </td>
                     <td class="col-action">
                         <button type="button" class="btn-copy" onclick="copiarLink('${item.short_url}', this)">Copiar</button>
+                        <button type="button" class="btn-delete" onclick="excluirLink('${item.code}')">Excluir</button>
                     </td>
                 </tr>
             `).join("");
@@ -262,7 +286,6 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
 </body>
 </html>"""
 
-
     @app.get("/urls")
     def list_urls(request: Request) -> list[dict]:
         base_url = str(request.base_url).rstrip("/")
@@ -277,6 +300,19 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
                 }
             )
         return items
+
+    @app.delete("/urls/{code}")
+    def delete_url(code: str) -> dict[str, str]:
+        try:
+            url_id = decoder_base62(code)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        deleted = storage.delete_url(url_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="URL não encontrada.")
+
+        return {"message": "URL excluída com sucesso."}
 
     @app.get("/{code}")
     def redirect_to_url(code: str) -> RedirectResponse:
