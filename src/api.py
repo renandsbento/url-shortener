@@ -49,6 +49,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
             background: #f3f4f6;
             color: #1f2937;
         }
+        .col-clicks { width: 85px; text-align: center; white-space: nowrap; font-weight: 600; color: #374151; }
         .card {
             background: #fff;
             padding: 28px;
@@ -228,11 +229,12 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
             const linhas = urls.map(item => `
                 <tr>
                     <td class="col-short">
-                        <a class="short-link" href="${item.short_url}" target="_blank">${item.short_url}</a>
+                        <a class="short-link" href="${item.short_url}" target="_blank" onclick="setTimeout(carregarHistorico, 300)">${item.short_url}</a>
                     </td>
                     <td class="col-original" title="${item.original_url}">
                         <a class="orig-link" href="${item.original_url}" target="_blank">${item.original_url}</a>
                     </td>
+                    <td class="col-clicks">${item.clicks}</td>
                     <td class="col-action">
                         <button type="button" class="btn-copy" onclick="copiarLink('${item.short_url}', this)">Copiar</button>
                         <button type="button" class="btn-delete" onclick="excluirLink('${item.code}')">Excluir</button>
@@ -246,6 +248,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
                         <tr>
                             <th class="col-short">Link curto</th>
                             <th>URL original</th>
+                            <th class="col-clicks">Cliques</th>
                             <th class="col-action"></th>
                         </tr>
                     </thead>
@@ -290,13 +293,14 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
     def list_urls(request: Request) -> list[dict]:
         base_url = str(request.base_url).rstrip("/")
         items = []
-        for url_id, original_url in storage.list_urls():
+        for url_id, original_url, clicks in storage.list_urls():
             code = encoder_base62(url_id)
             items.append(
                 {
                     "code": code,
                     "short_url": f"{base_url}/{code}",
                     "original_url": original_url,
+                    "clicks": clicks,
                 }
             )
         return items
@@ -325,6 +329,7 @@ def create_app(db_path: str = "urls.db") -> FastAPI:
         if original_url is None:
             raise HTTPException(status_code=404, detail="URL não encontrada.")
 
+        storage.increment_clicks(url_id)
         return RedirectResponse(url=original_url)
 
     return app
